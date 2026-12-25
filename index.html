@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حساب‌یار | کی چقدر بدهکاره؟</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#e8eeec;--card:#fff;--ink:#132e29;--mut:#60746f;--line:#d3dedb;--g:#0f6b57;--on:#fff;--hi:#fdf0c8;--red:#b3403a;color-scheme:light}
+[data-theme=dark]{--bg:#0e1917;--card:#162522;--ink:#e6f1ee;--mut:#91a8a2;--line:#29403a;--g:#4fc3a4;--on:#08211b;--hi:#3b3318;--red:#f08c84;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 Vazirmatn,Tahoma,sans-serif}
+button,input,select{font:inherit;color:inherit}button,select,input{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px}button{cursor:pointer}
+.p{background:var(--g);border-color:var(--g);color:var(--on);font-weight:600}:focus-visible{outline:3px solid #e5a91a;outline-offset:2px}
+main,header{max-width:1100px;margin:auto;padding:14px}header,.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}h1{margin:0;font-size:23px;margin-inline-end:auto}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+#drop{border:2px dashed var(--g);border-radius:18px;padding:56px 18px;text-align:center;background:var(--card);max-width:620px;margin:40px auto}#drop.over{background:var(--hi)}
+[hidden]{display:none!important}
+h3{font-size:13px;color:var(--mut);margin:18px 4px 6px}
+.tx{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);padding:10px 14px;border-bottom:1px solid var(--line)}
+.tx.on{background:var(--hi)}.tx.done{opacity:.5}.tx label{display:flex;gap:12px;flex:1;min-width:190px;cursor:pointer;align-items:center}
+.tx input{width:20px;height:20px;accent-color:var(--g);flex:none}.tx small{display:block;color:var(--mut);font-size:12px}.amt{margin-inline-start:auto;font-weight:600;white-space:nowrap}.in{color:var(--g)}
+.tx select{padding:2px 8px;font-size:12px}
+aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.slip{background:var(--card);padding:20px 18px 28px;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
+.total{font-size:36px;font-weight:800;line-height:1.5}.ln{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);font-size:13px;padding:4px 0}
+.cat{height:6px;background:var(--g);border-radius:6px;margin:2px 0 8px}
+#toast{position:fixed;bottom:80px;inset-inline:16px;margin:auto;width:fit-content;max-width:92%;background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:12px;z-index:5}
+#jump{display:none}
+@media(max-width:800px){.wrap{grid-template-columns:1fr}aside{position:static;max-height:none}#jump{display:block;position:sticky;bottom:10px;width:100%;margin-top:10px}}
+@media print{header,#list,#jump,.noprint,#toast{display:none!important}.wrap{display:block}aside{position:static;max-height:none}.slip{mask:none;-webkit-mask:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+<h1>حساب‌یار</h1>
+<button id="open">ورود فایل</button><button id="add">خرج دستی</button><button id="theme">تم روشن / تیره</button><button id="wipe">پاک کردن همه</button>
+<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+</header>
+<main>
+<div id="drop"><h2>فایل خروجی پولکی رو بنداز اینجا</h2><p>اکسل یا CSV. ستون‌ها و واحد پول خودکار تشخیص داده می‌شن و داده‌ها از مرورگرت خارج نمی‌شن.</p><button class="p" id="pick">انتخاب فایل</button></div>
+<div class="wrap" id="app" hidden>
+<section id="list">
+<div class="bar">
+<input id="q" placeholder="جست‌وجو…" style="flex:1;min-width:150px">
+<select id="cat"></select>
+<select id="view"><option value="all">همه</option><option value="mine">حساب این شخص</option><option value="free">انتخاب‌نشده</option><option value="done">تسویه‌شده</option></select>
+<select id="sort"><option value="new">جدیدترین</option><option value="old">قدیمی‌ترین</option><option value="big">بیشترین مبلغ</option></select>
+<button id="all">انتخاب همه‌ی نمایش‌داده‌ها</button><button id="none">برداشتن انتخاب‌ها</button>
+</div>
+<details><summary>تنظیم ستون‌ها و واحد پول</summary><div class="bar" id="map"></div></details>
+<div id="rows"></div>
+</section>
+<aside>
+<div class="slip">
+<div class="bar"><span>طرف حساب</span><select id="person" style="flex:1"></select></div>
+<div class="bar noprint" style="margin-top:8px"><input id="newName" placeholder="اسم جدید" style="flex:1;width:80px"><button id="addName">افزودن</button></div>
+<p id="who" style="margin:14px 0 0"></p><div class="total" id="total"></div>
+<div id="lines"></div>
+<div class="bar noprint" style="margin-top:14px">
+<button class="p" id="copy">کپی صورت‌حساب</button><button id="xlsx">اکسل</button><button id="print">چاپ / PDF</button><button id="settle">تسویه شد</button><button id="undo">برگردوندن آخرین تغییر</button>
+<select id="unit"><option value="10">نمایش به تومان</option><option value="1">نمایش به ریال</option></select>
+</div>
+</div>
+<div class="noprint"><h3>خرج‌ها بر اساس دسته‌بندی</h3><div id="chart"></div></div>
+</aside>
+</div>
+<button class="p" id="jump"></button>
+</main>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),KEY='hesabyar-v2';
+let S={rows:[],people:['بابا'],person:'بابا',unit:10,src:1,theme:'light'},book=null,cols={},head=0,hist=[],timer;
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('ذخیره در مرورگر ممکن نشد')}};
+const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3500)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const norm=s=>String(s??'').replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').trim().toLowerCase();
+const val=r=>r.amt*S.src/S.unit;
+const fmt=n=>Math.round(n).toLocaleString('fa-IR');
+const unit=()=>S.unit==10?'تومان':'ریال';
+const share=r=>val(r)*(r.share||1)*(r.inc?-1:1);
+const mine=()=>S.rows.filter(r=>r.who===S.person&&!r.done);
+const sum=a=>a.reduce((t,r)=>t+share(r),0);
+function num(v){if(typeof v==='number')return v;let s=norm(v).replace(/[,٬،\s]/g,'').replace('٫','.');const neg=/^\(.*\)$/.test(s)||s.includes('-');s=s.replace(/[^\d.]/g,'');return s&&!isNaN(s)?(neg?-s:+s):null}
+const NAMES={date:['تاریخ','date'],type:['نوع','type'],amt:['مبلغ','amount','price'],cat:['دسته','category'],desc:['توضیح','شرح','desc'],src:['منبع','حساب','source']};
+const LABEL={date:'تاریخ',type:'نوع',amt:'مبلغ',cat:'دسته‌بندی',desc:'توضیحات',src:'منبع'};
+function sheet(){return XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,defval:''})}
+async function load(f){
+ if(!f)return;
+ if(typeof XLSX==='undefined')return toast('کتابخانه‌ی اکسل لود نشد؛ اینترنت رو چک کن');
+ try{
+  const buf=await f.arrayBuffer();
+  book=/\.csv$/i.test(f.name)?XLSX.read(new TextDecoder().decode(buf),{type:'string',raw:true}):XLSX.read(buf,{cellDates:true});
+  const d=sheet();head=d.findIndex(r=>r.some(c=>NAMES.amt.some(n=>norm(c).includes(n))));
+  const found=head>=0;if(!found)head=0;
+  const h=d[head].map(norm);for(const k in NAMES)cols[k]=h.findIndex(c=>NAMES[k].some(n=>c.includes(n)));
+  S.src=(h[cols.amt]||'').includes('تومان')?10:1;
+  mapUI(d[head]);
+  if(!found){$('drop').hidden=true;$('app').hidden=false;document.querySelector('details').open=true;render();return toast('ستون مبلغ پیدا نشد؛ از تنظیم ستون‌ها انتخابش کن')}
+  read();
+ }catch(e){toast('این فایل خونده نشد')}
+}
+function mapUI(h){
+ $('map').innerHTML=Object.keys(NAMES).map(k=>`<label>${LABEL[k]} <select data-c="${k}"><option value="-1">ندارد</option>${h.map((x,i)=>`<option value="${i}" ${cols[k]===i?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`).join('')+`<label>واحد فایل <select data-c="unit"><option value="1">ریال</option><option value="10" ${S.src==10?'selected':''}>تومان</option></select></label>`;
+}
+function read(){
+ if(cols.amt<0)return;
+ const old={};S.rows.forEach(r=>old[r.key]=r);
+ const seen={},out=[];let bad=0;
+ const body=sheet().slice(head+1),signed=body.some(y=>num(y[cols.amt])<0);
+ body.forEach(x=>{
+  if(!x.some(c=>c!==''))return;
+  const a=num(x[cols.amt]),get=k=>cols[k]>=0?String(x[cols[k]]).trim():'';
+  if(a===null){bad++;return}
+  let date=x[cols.date];date=date instanceof Date?date.toLocaleDateString('fa-IR'):String(date??'');
+  date=norm(date).split('/').map((p,i)=>i?p.padStart(2,'0'):p).join('/');
+  const t=norm(get('type')),inc=/دخل|درآمد|دریافت|واریز|income|credit/.test(t)||(!t&&a>0&&cols.type<0&&signed);
+  const base=[date,Math.abs(a),get('desc'),get('src'),inc].join('|');seen[base]=(seen[base]||0)+1;
+  const key=base+'#'+seen[base],o=old[key]||{};
+  out.push({key,date,inc,amt:Math.abs(a),desc:get('desc'),cat:get('cat')||'بدون دسته',src:get('src'),who:o.who,share:o.share,done:o.done});
+ });
+ S.rows=out.concat(S.rows.filter(r=>r.manual));hist=[];save();render();
+ toast(fmt(out.length)+' تراکنش وارد شد'+(bad?'؛ '+fmt(bad)+' ردیف بدون مبلغ معتبر رد شد':''));
+}
+function shown(){
+ const q=norm($('q').value),c=$('cat').value,v=$('view').value,s=$('sort').value;
+ return S.rows.filter(r=>(!q||norm([r.date,r.desc,r.cat,r.src,r.amt,val(r)].join(' ')).includes(q))&&(!c||r.cat===c)&&(v==='all'||(v==='mine'?r.who===S.person&&!r.done:v==='done'?r.done:!r.who)))
+ .sort((a,b)=>s==='big'?b.amt-a.amt:(s==='old'?1:-1)*a.date.localeCompare(b.date));
+}
+function render(){
+ document.documentElement.dataset.theme=S.theme;
+ const has=S.rows.length>0;$('drop').hidden=has;$('app').hidden=!has;$('jump').hidden=!has;$('unit').value=S.unit;
+ $('person').innerHTML=S.people.map(p=>`<option ${p===S.person?'selected':''}>${esc(p)}</option>`).join('');
+ const c=$('cat').value,cats=[...new Set(S.rows.map(r=>r.cat))];
+ $('cat').innerHTML='<option value="">همه‌ی دسته‌ها</option>'+cats.map(x=>`<option ${x===c?'selected':''}>${esc(x)}</option>`).join('');
+ let last,h='';const big=$('sort').value==='big';
+ shown().forEach(r=>{
+  if(!big&&r.date!==last){last=r.date;h+=`<h3>${esc(r.date.replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]))}</h3>`}
+  const on=r.who===S.person,i=S.rows.indexOf(r);
+  h+=`<div class="tx ${on&&!r.done?'on':''} ${r.done?'done':''}"><label><input type="checkbox" data-i="${i}" ${on?'checked':''} ${r.done?'disabled':''}><span>${esc(r.desc||r.cat)}<small>${[r.cat,r.src,r.who&&(r.done?'تسویه با ':'حساب ')+r.who].filter(Boolean).map(esc).join('، ')}</small></span><span class="amt ${r.inc?'in':''}">${r.inc?'دریافتی ':''}${fmt(val(r))}</span></label>${on&&!r.done?`<select data-s="${i}" aria-label="سهم">${[[1,'کامل'],[.5,'نصف'],[1/3,'یک‌سوم'],[.25,'یک‌چهارم']].map(([v,n])=>`<option value="${v}" ${(r.share||1)==v?'selected':''}>${n}</option>`).join('')}</select>`:''}</div>`;
+ });
+ $('rows').innerHTML=h||'<p>چیزی با این فیلتر پیدا نشد.</p>';
+ const m=mine(),t=sum(m);
+ $('who').textContent=!m.length?'هنوز چیزی انتخاب نشده؛ خرج‌ها رو تیک بزن.':t>=0?S.person+' باید بهت بده':'تو باید به '+S.person+' بدی';
+ $('total').textContent=fmt(Math.abs(t))+' '+unit();
+ $('lines').innerHTML=m.map(r=>`<div class="ln"><span>${esc(r.desc||r.cat)}</span><span>${r.inc?'منهای ':''}${fmt(Math.abs(share(r)))}</span></div>`).join('');
+ const by={};S.rows.filter(r=>!r.inc).forEach(r=>by[r.cat]=(by[r.cat]||0)+val(r));
+ const max=Math.max(...Object.values(by),1);
+ $('chart').innerHTML=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="ln" style="border:0"><span>${esc(k)}</span><span>${fmt(v)}</span></div><div class="cat" style="width:${v/max*100}%"></div>`).join('');
+ $('jump').textContent=S.person+': '+$('total').textContent+' (دیدن صورت‌حساب)';
+}
+function change(fn){hist.push(JSON.stringify(S.rows));if(hist.length>30)hist.shift();fn();save();render()}
+const pick=()=>$('file').click();$('pick').onclick=$('open').onclick=pick;
+$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
+document.ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
+document.ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');load(e.dataTransfer.files[0])};
+$('rows').onchange=e=>{const d=e.target.dataset;change(()=>{if(d.i!==undefined){const r=S.rows[d.i];r.who=e.target.checked?S.person:undefined;r.share=1}else S.rows[d.s].share=+e.target.value})};
+$('map').onchange=e=>{const k=e.target.dataset.c;if(k==='unit')S.src=+e.target.value;else cols[k]=+e.target.value;read()};
+['q','cat','view','sort'].forEach(i=>$(i).oninput=render);
+$('all').onclick=()=>change(()=>shown().forEach(r=>{if(!r.who&&!r.done)r.who=S.person}));
+$('none').onclick=()=>change(()=>mine().forEach(r=>r.who=undefined));
+$('person').onchange=e=>{S.person=e.target.value;save();render()};
+$('addName').onclick=()=>{const n=$('newName').value.trim();if(!n)return;if(!S.people.includes(n))S.people.push(n);S.person=n;$('newName').value='';save();render()};
+$('unit').onchange=e=>{S.unit=+e.target.value;save();render()};
+$('theme').onclick=()=>{S.theme=S.theme==='dark'?'light':'dark';save();render()};
+$('settle').onclick=()=>{if(mine().length){change(()=>mine().forEach(r=>r.done=true));toast('تسویه ثبت شد')}};
+$('undo').onclick=()=>{if(!hist.length)return toast('تغییری برای برگردوندن نیست');S.rows=JSON.parse(hist.pop());save();render()};
+$('wipe').onclick=()=>{if(confirm('همه‌ی تراکنش‌ها و انتخاب‌ها پاک بشه؟')){S.rows=[];hist=[];save();render()}};
+$('jump').onclick=()=>document.querySelector('aside').scrollIntoView({behavior:'smooth'});
+$('print').onclick=()=>print();
+$('copy').onclick=async()=>{const m=mine();if(!m.length)return toast('اول چند مورد رو انتخاب کن');
+ const text=['صورت‌حساب '+S.person,...m.map(r=>`${r.date}  ${r.desc||r.cat}: ${r.inc?'منهای ':''}${fmt(Math.abs(share(r)))}`),'جمع: '+$('total').textContent+' ('+$('who').textContent+')'].join('\n');
+ try{await navigator.clipboard.writeText(text);toast('کپی شد؛ حالا بفرستش')}catch(e){prompt('متن رو کپی کن',text)}};
+$('xlsx').onclick=()=>{const m=mine();if(!m.length)return toast('چیزی انتخاب نشده');if(typeof XLSX==='undefined')return toast('کتابخانه‌ی اکسل لود نشده');
+ const data=m.map(r=>({'تاریخ':r.date,'توضیحات':r.desc,'دسته‌بندی':r.cat,'منبع':r.src,'سهم':Math.round(share(r)),'واحد':unit()}));data.push({'توضیحات':'جمع','سهم':Math.round(sum(m)),'واحد':unit()});
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data),'صورتحساب');XLSX.writeFile(wb,'hesabyar.xlsx')};
+$('add').onclick=()=>{const desc=prompt('بابت چی بود؟');if(!desc)return;const a=num(prompt('مبلغ به '+unit()+'؟'));if(!a)return toast('مبلغ معتبر نبود');
+ change(()=>S.rows.push({key:'m'+Date.now(),manual:true,date:norm(new Date().toLocaleDateString('fa-IR')).split('/').map((p,i)=>i?p.padStart(2,'0'):p).join('/'),amt:Math.abs(a)*S.unit/S.src,desc,cat:'دستی',src:'',who:S.person}))};
+render();
+</script>
+</body>
+</html>
